@@ -11,11 +11,6 @@ Parameters:
 Resources:
   GlueJobRole:
     Type: AWS::IAM::Role
-    Metadata:
-      cdk_nag:
-        rules_to_suppress:
-          - id: AwsSolutions-IAM5
-            reason: "Wild card in policy is required for matching S3 objects and AWS Glue job log groups"
     Properties:
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -27,36 +22,62 @@ Resources:
             Action:
               - sts:AssumeRole
       Path: /
-      Policies:
-        - PolicyName: root
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action:
-                  - s3:GetObject
-                  - s3:PutObject
-                  - s3:ListBucket
-                  - s3:DeleteObject
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:s3:::${S3Bucketname}"
-                  - !Sub "arn:${AWS::Partition}:s3:::${S3Bucketname}/*"
-              - Effect: Allow
-                Action:
-                  - kms:Decrypt
-                  - kms:Encrypt
-                  - kms:GenerateDataKey
-                  - kms:DescribeKey
-                Resource:
-                  - !Ref "KMSKey"
-              - Effect: Allow
-                Action:
-                  - logs:CreateLogGroup
-                  - logs:CreateLogStream
-                  - logs:PutLogEvents
-                  - logs:AssociateKmsKey
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/jobs/*"
+      ManagedPolicyArns:
+        - !Ref "GlueJobPolicy"
+  GlueJobPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-IAM5
+            reason: "The job reads and writes objects whose keys are set at run time"
+            applies_to:
+              - "Resource::arn:<AWS::Partition>:s3:::<S3Bucketname>/*"
+          - id: AwsSolutions-IAM5
+            reason: "AWS Glue generates the log group names, which include the security configuration and role names"
+            applies_to:
+              - "Resource::arn:<AWS::Partition>:logs:<AWS::Region>:<AWS::AccountId>:log-group:/aws-glue/jobs/*"
+          - id: AwsSolutions-IAM5
+            reason: "AWS Glue security configuration actions do not support resource-level permissions"
+            applies_to:
+              - "Resource::*"
+      cfn_nag:
+        rules_to_suppress:
+          - id: W13
+            reason: "AWS Glue security configuration actions do not support resource-level permissions"
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:ListBucket
+              - s3:DeleteObject
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${S3Bucketname}"
+              - !Sub "arn:${AWS::Partition}:s3:::${S3Bucketname}/*"
+          - Effect: Allow
+            Action:
+              - kms:Decrypt
+              - kms:Encrypt
+              - kms:GenerateDataKey
+              - kms:DescribeKey
+            Resource:
+              - !Ref "KMSKey"
+          - Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+              - logs:AssociateKmsKey
+            Resource:
+              - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/jobs/*"
+          - Effect: Allow
+            Action:
+              - glue:GetSecurityConfiguration
+            Resource: "*"
   GlueJob:
     Type: AWS::Glue::Job
     Properties:

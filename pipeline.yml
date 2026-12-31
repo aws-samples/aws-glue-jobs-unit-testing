@@ -23,11 +23,6 @@ Parameters:
     Type: String
     Default: glue-unittest-report
     AllowedPattern: "[A-Za-z0-9-]+"
-Metadata:
-  cdk_nag:
-    rules_to_suppress:
-      - id: AwsSolutions-IAM5
-        reason: "Wild card in policy is required for matching S3 objects"
 Resources:
   KMSKey:
     Type: AWS::KMS::Key
@@ -72,54 +67,76 @@ Resources:
             Service:
               - codepipeline.amazonaws.com
           Action: sts:AssumeRole
-      Policies:
-        - PolicyName: AWS-CodePipeline-Service-Policy
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action:
-                  - cloudformation:CreateStack
-                  - cloudformation:DeleteStack
-                  - cloudformation:DescribeStacks
-                  - cloudformation:UpdateStack
-                  - cloudformation:CreateChangeSet
-                  - cloudformation:DeleteChangeSet
-                  - cloudformation:DescribeChangeSet
-                  - cloudformation:ExecuteChangeSet
-                  - cloudformation:SetStackPolicy
-                  - cloudformation:ValidateTemplate
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${ApplicationStackName}/*"
-              - Effect: Allow
-                Action:
-                  - s3:Get*
-                  - s3:PutObject
-                  - s3:ListBucket
-                  - s3:DeleteObject
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:s3:::${BucketName}"
-                  - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/*"
-              - Effect: Allow
-                Action:
-                  - codebuild:BatchGetBuilds
-                  - codebuild:StartBuild
-                Resource:
-                  - !GetAtt "TestBuild.Arn"
-                  - !GetAtt "PublishBuild.Arn"
-              - Effect: Allow
-                Action:
-                  - iam:PassRole
-                Resource:
-                  - !GetAtt "CloudformationRole.Arn"
-              - Effect: Allow
-                Action:
-                  - kms:Decrypt
-                  - kms:Encrypt
-                  - kms:GenerateDataKey
-                  - kms:DescribeKey
-                Resource:
-                  - !GetAtt "KMSKey.Arn"
+      ManagedPolicyArns:
+        - !Ref "CodePipelineServicePolicy"
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  CodePipelineServicePolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-IAM5
+            reason: "CloudFormation appends a generated ID to the stack ARN"
+            applies_to:
+              - "Resource::arn:<AWS::Partition>:cloudformation:<AWS::Region>:<AWS::AccountId>:stack/<ApplicationStackName>/*"
+          - id: AwsSolutions-IAM5
+            reason: "CodePipeline generates the artifact object keys"
+            applies_to:
+              - "Resource::arn:<AWS::Partition>:s3:::<BucketName>/*"
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - cloudformation:CreateStack
+              - cloudformation:DeleteStack
+              - cloudformation:DescribeStacks
+              - cloudformation:UpdateStack
+              - cloudformation:CreateChangeSet
+              - cloudformation:DeleteChangeSet
+              - cloudformation:DescribeChangeSet
+              - cloudformation:ExecuteChangeSet
+              - cloudformation:SetStackPolicy
+              - cloudformation:ValidateTemplate
+            Resource:
+              - !Sub "arn:${AWS::Partition}:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${ApplicationStackName}/*"
+          - Effect: Allow
+            Action:
+              - s3:GetBucketAcl
+              - s3:GetBucketLocation
+              - s3:GetBucketVersioning
+              - s3:GetObject
+              - s3:GetObjectTagging
+              - s3:GetObjectVersion
+              - s3:GetObjectVersionTagging
+              - s3:PutObject
+              - s3:ListBucket
+              - s3:DeleteObject
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}"
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/*"
+          - Effect: Allow
+            Action:
+              - codebuild:BatchGetBuilds
+              - codebuild:StartBuild
+            Resource:
+              - !GetAtt "TestBuild.Arn"
+              - !GetAtt "PublishBuild.Arn"
+          - Effect: Allow
+            Action:
+              - iam:PassRole
+            Resource:
+              - !GetAtt "CloudformationRole.Arn"
+          - Effect: Allow
+            Action:
+              - kms:Decrypt
+              - kms:Encrypt
+              - kms:GenerateDataKey
+              - kms:DescribeKey
+            Resource:
+              - !GetAtt "KMSKey.Arn"
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
   GlueCodePipeline:
@@ -205,37 +222,89 @@ Resources:
           Principal:
             Service: cloudformation.amazonaws.com
           Action: sts:AssumeRole
-      Policies:
-        - PolicyName: AWS-Cloudformation-Service-Policy
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action:
-                  - glue:CreateSecurityConfiguration
-                  - glue:DeleteSecurityConfiguration
-                Resource: "*"
-              - Effect: Allow
-                Action:
-                  - glue:CreateJob
-                  - glue:UpdateJob
-                  - glue:DeleteJob
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:job/samplejob"
-              - Effect: Allow
-                Action:
-                  - iam:CreateRole
-                  - iam:DeleteRole
-                  - iam:PutRolePolicy
-                  - iam:GetRolePolicy
-                  - iam:DeleteRolePolicy
-                  - iam:PassRole
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ApplicationStackName}-GlueJobRole-*"
+      ManagedPolicyArns:
+        - !Ref "CloudformationPolicy"
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  CloudformationPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-IAM5
+            reason: "AWS Glue security configuration actions do not support resource-level permissions"
+            applies_to:
+              - "Resource::*"
+          - id: AwsSolutions-IAM5
+            reason: "CloudFormation appends a generated suffix to the role name"
+            applies_to:
+              - "Resource::arn:<AWS::Partition>:iam::<AWS::AccountId>:role/<ApplicationStackName>-GlueJobRole-*"
+          - id: AwsSolutions-IAM5
+            reason: "CloudFormation appends a generated suffix to the policy name"
+            applies_to:
+              - "Resource::arn:<AWS::Partition>:iam::<AWS::AccountId>:policy/<ApplicationStackName>-GlueJobPolicy-*"
+      cfn_nag:
+        rules_to_suppress:
+          - id: W13
+            reason: "AWS Glue security configuration actions do not support resource-level permissions"
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - glue:CreateSecurityConfiguration
+              - glue:DeleteSecurityConfiguration
+            Resource: "*"
+          - Effect: Allow
+            Action:
+              - glue:CreateJob
+              - glue:UpdateJob
+              - glue:DeleteJob
+            Resource:
+              - !Sub "arn:${AWS::Partition}:glue:${AWS::Region}:${AWS::AccountId}:job/samplejob"
+          - Effect: Allow
+            Action:
+              - iam:CreateRole
+              - iam:DeleteRole
+              - iam:GetRole
+              - iam:GetRolePolicy
+              - iam:DeleteRolePolicy
+              - iam:ListRolePolicies
+              - iam:ListAttachedRolePolicies
+              - iam:PassRole
+            Resource:
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ApplicationStackName}-GlueJobRole-*"
+          - Effect: Allow
+            Action:
+              - iam:AttachRolePolicy
+              - iam:DetachRolePolicy
+            Resource:
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ApplicationStackName}-GlueJobRole-*"
+            Condition:
+              ArnLike:
+                iam:PolicyARN: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/${ApplicationStackName}-GlueJobPolicy-*"
+          - Effect: Allow
+            Action:
+              - iam:CreatePolicy
+              - iam:DeletePolicy
+              - iam:GetPolicy
+              - iam:GetPolicyVersion
+              - iam:CreatePolicyVersion
+              - iam:DeletePolicyVersion
+              - iam:ListPolicyVersions
+              - iam:ListEntitiesForPolicy
+            Resource:
+              - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:policy/${ApplicationStackName}-GlueJobPolicy-*"
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
   TestBuild:
     Type: AWS::CodeBuild::Project
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-CB5
+            reason: "The unit tests need the AWS Glue libraries, which AWS publishes in this Amazon ECR Public image"
     Properties:
       Artifacts:
         Type: CODEPIPELINE
@@ -346,44 +415,60 @@ Resources:
           Principal:
             Service: codebuild.amazonaws.com
           Action: sts:AssumeRole
-      Policies:
-        - PolicyName: AWS-CodeBuild-Service-Policy
-          PolicyDocument:
-            Version: "2012-10-17"
-            Statement:
-              - Effect: Allow
-                Action:
-                  - s3:GetObject
-                  - s3:PutObject
-                  - s3:GetObjectVersion
-                  - s3:GetBucketAcl
-                  - s3:GetBucketLocation
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:s3:::${BucketName}"
-                  - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/*"
-              - Effect: Allow
-                Action:
-                  - codebuild:CreateReportGroup
-                  - codebuild:CreateReport
-                  - codebuild:UpdateReport
-                  - codebuild:BatchPutTestCases
-                  - codebuild:BatchPutCodeCoverages
-                Resource:
-                  - !GetAtt "TestReportGroup.Arn"
-              - Effect: Allow
-                Action:
-                  - logs:CreateLogGroup
-                  - logs:CreateLogStream
-                  - logs:PutLogEvents
-                Resource:
-                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/${ApplicationStackName}-*"
-              - Effect: Allow
-                Action:
-                  - kms:Decrypt
-                  - kms:Encrypt
-                  - kms:GenerateDataKey
-                  - kms:DescribeKey
-                Resource:
-                  - !GetAtt "KMSKey.Arn"
+      ManagedPolicyArns:
+        - !Ref "CodeBuildPolicy"
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Delete
+  CodeBuildPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-IAM5
+            reason: "The projects read and write artifact objects whose keys CodePipeline generates"
+            applies_to:
+              - "Resource::arn:<AWS::Partition>:s3:::<BucketName>/*"
+          - id: AwsSolutions-IAM5
+            reason: "The log groups are named after the two CodeBuild projects and contain generated log streams"
+            applies_to:
+              - "Resource::arn:<AWS::Partition>:logs:<AWS::Region>:<AWS::AccountId>:log-group:/aws/codebuild/<ApplicationStackName>-*"
+    Properties:
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Action:
+              - s3:GetObject
+              - s3:PutObject
+              - s3:GetObjectVersion
+              - s3:GetBucketAcl
+              - s3:GetBucketLocation
+            Resource:
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}"
+              - !Sub "arn:${AWS::Partition}:s3:::${BucketName}/*"
+          - Effect: Allow
+            Action:
+              - codebuild:CreateReportGroup
+              - codebuild:CreateReport
+              - codebuild:UpdateReport
+              - codebuild:BatchPutTestCases
+              - codebuild:BatchPutCodeCoverages
+            Resource:
+              - !GetAtt "TestReportGroup.Arn"
+          - Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:CreateLogStream
+              - logs:PutLogEvents
+            Resource:
+              - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/codebuild/${ApplicationStackName}-*"
+          - Effect: Allow
+            Action:
+              - kms:Decrypt
+              - kms:Encrypt
+              - kms:GenerateDataKey
+              - kms:DescribeKey
+            Resource:
+              - !GetAtt "KMSKey.Arn"
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete

@@ -62,7 +62,7 @@ Upload a Parquet file to the bucket, and then start the job:
 aws glue start-job-run --job-name samplejob --arguments '{"--source_path":"input/data.parquet","--table_name":"output"}' --region us-east-1
 ```
 
-The job writes its logs to Amazon CloudWatch log groups whose names start with `/aws-glue/jobs/DefaultSecurityConfiguration-role/`. The logs are encrypted with the AWS KMS key that the pipeline stack creates.
+The job writes its logs to Amazon CloudWatch log groups whose names start with `/aws-glue/jobs/DefaultSecurityConfiguration-`. The logs are encrypted with the AWS KMS key that the pipeline stack creates.
 
 ## Clean up
 
@@ -74,7 +74,7 @@ aws cloudformation wait stack-delete-complete --stack-name glue-codepipeline-app
 aws cloudformation delete-stack --stack-name glue-unit-testing-pipeline --region us-east-1
 ```
 
-Then empty and delete the S3 bucket, including all object versions. Also delete the job's CloudWatch log groups, which the stacks don't remove. Deleting the pipeline stack schedules its AWS KMS key for deletion, so export any encrypted logs or data that you want to keep first.
+Then empty and delete the S3 bucket, including all object versions. Also delete the CloudWatch log groups, which the stacks don't remove. Their names start with `/aws/codebuild/glue-codepipeline-app-` and `/aws-glue/jobs/`. Deleting the pipeline stack schedules its AWS KMS key for deletion, so export any encrypted logs or data that you want to keep first.
 
 ## Components details
 

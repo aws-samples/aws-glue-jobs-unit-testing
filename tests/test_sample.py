@@ -1,7 +1,9 @@
 import os
 import boto3
 import signal
+import socket
 import subprocess  # nosec B404
+import time
 from src.sample import transform
 from awsglue.context import GlueContext
 from pyspark.sql import SparkSession, DataFrame
@@ -12,6 +14,25 @@ SOURCE_NAME = "data.parquet"
 TABLE_NAME = "dummy"
 S3_BUCKET_NAME = "amzn-s3-demo-bucket"
 ENDPOINT_URL = "http://127.0.0.1:5000/"
+
+
+def wait_for_server(process: subprocess.Popen, timeout_seconds: int = 30):
+    """
+    Function to wait until the moto server accepts connections
+
+    Args:
+        process (Popen): Process object for the moto server
+        timeout_seconds (int): Maximum number of seconds to wait
+    """
+    deadline = time.monotonic() + timeout_seconds
+    while time.monotonic() < deadline:
+        try:
+            with socket.create_connection(("127.0.0.1", 5000), timeout=1):
+                return
+        except OSError:
+            time.sleep(0.1)
+    os.killpg(os.getpgid(process.pid), signal.SIGTERM)
+    raise RuntimeError(f"moto_server did not start within {timeout_seconds} seconds")
 
 
 def initialize_test(spark: SparkSession):
@@ -30,12 +51,13 @@ def initialize_test(spark: SparkSession):
         shell=True,  # nosec B602
         preexec_fn=os.setsid,
     )
+    wait_for_server(process)
 
     s3 = boto3.resource(  # nosec B106
         "s3",
         endpoint_url=ENDPOINT_URL,
         aws_access_key_id="FakeKey",
-        aws_secret_access_key="FakeSecretKey",
+        aws_secret_access_key="FakeSecretKey",  # pragma: allowlist secret
         aws_session_token="FakeSessionToken",
         region_name="us-east-1",
     )
