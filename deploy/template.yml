@@ -15,7 +15,7 @@ Resources:
       cdk_nag:
         rules_to_suppress:
           - id: AwsSolutions-IAM5
-            reason: "Wild card in policy is required for matching S3 objects"
+            reason: "Wild card in policy is required for matching S3 objects and AWS Glue job log groups"
     Properties:
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -49,6 +49,14 @@ Resources:
                   - kms:DescribeKey
                 Resource:
                   - !Ref "KMSKey"
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                  - logs:AssociateKmsKey
+                Resource:
+                  - !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/jobs/*"
   GlueJob:
     Type: AWS::Glue::Job
     Properties:

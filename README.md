@@ -40,7 +40,7 @@ zip -r code.zip src/sample.py src/requirements.txt tests/* deploy/*.yml
 aws s3 cp code.zip s3://amzn-s3-demo-bucket/
 ```
 
-Trigger the cloudformation stack creation pointing to that S3 bucket zip. The `BucketName` parameter is required and has no default value.
+Trigger the cloudformation stack creation pointing to that S3 bucket zip. The `BucketName` parameter is required and has no default value. If you change `ApplicationStackName`, use 24 characters or fewer.
 
 ```bash
 aws cloudformation create-stack --stack-name glue-unit-testing-pipeline --template-body file://pipeline.yml --parameters ParameterKey=ApplicationStackName,ParameterValue=glue-codepipeline-app ParameterKey=BucketName,ParameterValue=amzn-s3-demo-bucket ParameterKey=CodeZipFile,ParameterValue=code.zip ParameterKey=TestReportGroupName,ParameterValue=glue-unittest-report --capabilities CAPABILITY_NAMED_IAM --region us-east-1
@@ -62,6 +62,8 @@ Upload a Parquet file to the bucket, and then start the job:
 aws glue start-job-run --job-name samplejob --arguments '{"--source_path":"input/data.parquet","--table_name":"output"}' --region us-east-1
 ```
 
+The job writes its logs to Amazon CloudWatch log groups whose names start with `/aws-glue/jobs/DefaultSecurityConfiguration-role/`. The logs are encrypted with the AWS KMS key that the pipeline stack creates.
+
 ## Clean up
 
 Delete the application stack first, because it is deleted by using an IAM role that belongs to the pipeline stack.
@@ -72,7 +74,7 @@ aws cloudformation wait stack-delete-complete --stack-name glue-codepipeline-app
 aws cloudformation delete-stack --stack-name glue-unit-testing-pipeline --region us-east-1
 ```
 
-Then empty and delete the S3 bucket, including all object versions.
+Then empty and delete the S3 bucket, including all object versions. Also delete the job's CloudWatch log groups, which the stacks don't remove. Deleting the pipeline stack schedules its AWS KMS key for deletion, so export any encrypted logs or data that you want to keep first.
 
 ## Components details
 

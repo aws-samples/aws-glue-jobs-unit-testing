@@ -13,9 +13,10 @@ Parameters:
     Type: String
     AllowedPattern: ^[0-9a-zA-Z]+([0-9a-zA-Z-]*[0-9a-zA-Z])*$
   ApplicationStackName:
-    Description: Glue job deployment application stack name
+    Description: Glue job deployment application stack name (24 characters or fewer, so that it appears in full in the generated IAM role name)
     Type: String
     Default: glue-codepipeline-app
+    MaxLength: 24
     AllowedPattern: "[A-Za-z0-9-]+"
   TestReportGroupName:
     Description: Glue application unit test report group name
@@ -43,6 +44,20 @@ Resources:
               AWS: !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:root"
             Action: kms:*
             Resource: "*"
+          - Sid: Allow CloudWatch Logs to encrypt AWS Glue job logs
+            Effect: Allow
+            Principal:
+              Service: !Sub "logs.${AWS::Region}.amazonaws.com"
+            Action:
+              - kms:Encrypt
+              - kms:Decrypt
+              - kms:ReEncrypt*
+              - kms:GenerateDataKey*
+              - kms:Describe*
+            Resource: "*"
+            Condition:
+              ArnLike:
+                kms:EncryptionContext:aws:logs:arn: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws-glue/jobs/*"
       KeyUsage: ENCRYPT_DECRYPT
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
@@ -216,7 +231,7 @@ Resources:
                   - iam:DeleteRolePolicy
                   - iam:PassRole
                 Resource:
-                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/glue-codepipeline-app-GlueJobRole-*"
+                  - !Sub "arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${ApplicationStackName}-GlueJobRole-*"
     DeletionPolicy: Delete
     UpdateReplacePolicy: Delete
   TestBuild:
