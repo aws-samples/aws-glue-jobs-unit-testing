@@ -19,20 +19,20 @@ The AWS Cloudformation template provided in this sample does not work in ap-sout
 
 The cloudformation stack for setting up the pipeline can be deployed using Cloudformation page in AWS Console or using the AWS CLI as shown below
 
-First, zip and upload the sample AWS Glue job and its pytest test cases code to an S3 bucket
+First, zip and upload the sample AWS Glue job and its pytest test cases code to a versioned S3 bucket that you own. In the following commands, replace `amzn-s3-demo-bucket` with the name of your bucket.
 
 ```bash
 zip -r code.zip src/sample.py src/requirements.txt tests/* deploy/*.yml
 ```
 
 ```bash
-aws s3 cp code.zip s3://aws-glue-artifacts-us-east-1/
+aws s3 cp code.zip s3://amzn-s3-demo-bucket/
 ```
 
 Trigger the cloudformation stack creation pointing to that S3 bucket zip.
 
 ```bash
-aws cloudformation create-stack --stack-name glue-unit-testing-pipeline --template-body file://pipeline.yml --parameters ParameterKey=ApplicationStackName,ParameterValue=glue-codepipeline-app ParameterKey=BucketName,ParameterValue=aws-glue-artifacts1-us-east ParameterKey=CodeZipFile,ParameterValue=code.zip ParameterKey=TestReportGroupName,ParameterValue=glue-unittest-report --capabilities CAPABILITY_NAMED_IAM --region us-east-1
+aws cloudformation create-stack --stack-name glue-unit-testing-pipeline --template-body file://pipeline.yml --parameters ParameterKey=ApplicationStackName,ParameterValue=glue-codepipeline-app ParameterKey=BucketName,ParameterValue=amzn-s3-demo-bucket ParameterKey=CodeZipFile,ParameterValue=code.zip ParameterKey=TestReportGroupName,ParameterValue=glue-unittest-report --capabilities CAPABILITY_NAMED_IAM --region us-east-1
 ```
 
 ## Components details
@@ -50,6 +50,10 @@ aws cloudformation create-stack --stack-name glue-unit-testing-pipeline --templa
 [code.zip](code.zip) - Compressed ZIP file containing the `src`, `tests` and `deploy` folder.
 
 [pipeline.yml](pipeline.yml) - AWS Cloudformation template for deploying pipeline to build, test and deploy the AWS Glue job in `src` folder.
+
+## Security
+
+This is sample code, for non-production usage. You should work with your security and legal teams to meet your organizational security, regulatory and compliance requirements before deployment.
 
 ## License
 

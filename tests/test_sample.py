@@ -10,7 +10,7 @@ from pyspark.sql.types import StructType, StructField, StringType, IntegerType
 
 SOURCE_NAME = "data.parquet"
 TABLE_NAME = "dummy"
-S3_BUCKET_NAME = "data-s3"
+S3_BUCKET_NAME = "amzn-s3-demo-bucket"
 ENDPOINT_URL = "http://127.0.0.1:5000/"
 
 
@@ -117,7 +117,7 @@ def test_process_data_record(glueContext: GlueContext):
     try:
         from src.sample import process_data
 
-        process_data(spark, SOURCE_NAME, TABLE_NAME)
+        process_data(spark, S3_BUCKET_NAME, SOURCE_NAME, TABLE_NAME)
         df = spark.read.parquet(
             f"s3a://{S3_BUCKET_NAME}/{TABLE_NAME}/test=1962/data=5/msg=25"
         )
@@ -141,7 +141,7 @@ def test_process_data_record_count(glueContext: GlueContext):
     try:
         from src.sample import process_data
 
-        process_data(spark, SOURCE_NAME, TABLE_NAME)
+        process_data(spark, S3_BUCKET_NAME, SOURCE_NAME, TABLE_NAME)
 
         df = spark.read.parquet(f"s3a://{S3_BUCKET_NAME}/{TABLE_NAME}")
         assert df.count() == 3  # nosec assert_used

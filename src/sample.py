@@ -27,36 +27,39 @@ def transform(spark: SparkSession, df: DataFrame) -> DataFrame:
     )
 
 
-def process_data(spark: SparkSession, source_path, table_name):
+def process_data(spark: SparkSession, bucket_name, source_path, table_name):
     """
     Function to read and process data from parquet file
 
     Args:
         spark (SparkSession): PySpark session object
+        bucket_name (String): Name of the S3 bucket that holds the data
         source_path (String): Data file path
         table_name (String): Output Table name
     """
-    df = spark.read.parquet(f"s3://data-s3/{source_path}")
+    df = spark.read.parquet(f"s3://{bucket_name}/{source_path}")
 
     df_transform = transform(spark, df)
     df_transform.write.mode("append").partitionBy(
         "test", "data", "msg"
-    ).parquet(f"s3://data-s3/{table_name}")
+    ).parquet(f"s3://{bucket_name}/{table_name}")
 
 
 if __name__ == "__main__":
     args = getResolvedOptions(
-        sys.argv, ["JOB_NAME", "table_name", "source_path"]
+        sys.argv, ["JOB_NAME", "bucket_name", "table_name", "source_path"]
     )
     glueContext = GlueContext(SparkContext.getOrCreate())
     spark = glueContext.spark_session
     job = Job(glueContext)
     job.init(args["JOB_NAME"], args)
 
-    spark._jsc.haddopConfiguration().set(
+    spark._jsc.hadoopConfiguration().set(
         "fs.s3.useRequesterPaysHeader", "true"
     )
 
-    process_data(spark, args["source_path"], args["table_name"])
+    process_data(
+        spark, args["bucket_name"], args["source_path"], args["table_name"]
+    )
 
     job.commit()

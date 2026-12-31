@@ -9,9 +9,8 @@ Parameters:
     Type: String
     Default: code.zip
   BucketName:
-    Description: Name of the existing Artifact store S3 bucket creation
+    Description: Name of an existing, versioned S3 bucket that you own. The pipeline reads the source .zip file from it and stores artifacts in it
     Type: String
-    Default: aws-glue-artifacts-us-east-1
     AllowedPattern: ^[0-9a-zA-Z]+([0-9a-zA-Z-]*[0-9a-zA-Z])*$
   ApplicationStackName:
     Description: Glue job deployment application stack name
@@ -285,7 +284,7 @@ Resources:
       BadgeEnabled: false
       Environment:
         ComputeType: BUILD_GENERAL1_LARGE
-        Image: aws/codebuild/standard:5.0
+        Image: aws/codebuild/standard:8.0
         ImagePullCredentialsType: CODEBUILD
         PrivilegedMode: false
         Type: LINUX_CONTAINER

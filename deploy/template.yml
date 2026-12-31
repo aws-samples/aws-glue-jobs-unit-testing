@@ -57,6 +57,7 @@ Resources:
         ScriptLocation: !Sub "s3://${S3Bucketname}/GlueJobs/sample.py"
       DefaultArguments:
         --job-bookmark-option: job-bookmark-enable
+        --bucket_name: !Ref "S3Bucketname"
       GlueVersion: "4.0"
       ExecutionProperty:
         MaxConcurrentRuns: 2
